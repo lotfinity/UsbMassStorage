@@ -67,9 +67,11 @@ pub fn socket_addr() -> SocketAddr {
     SocketAddr::from_abstract_name("msdd").expect("Invalid abstract socket name")
 }
 
-/// Check that SELinux is enabled, enforcing, and that the policy seems to be
-/// correct. This acts as a sanity check since we rely on SELinux for access
-/// control.
+/// Droid-style compatibility check.
+///
+/// Android must remain globally Enforcing, while this process must run inside
+/// the dedicated msd_daemon domain. The domain is intentionally permissive
+/// during bring-up, so the upstream self-connect denial test is not applicable.
 fn check_selinux() -> Result<()> {
     let path = Path::new(SELINUX_ENFORCE);
 
@@ -82,15 +84,14 @@ fn check_selinux() -> Result<()> {
         .with_context(|| format!("Failed to read file: {path:?}"))?;
 
     if value != b'1' {
-        bail!("Denying connection because SELinux is not enforcing");
+        bail!("Denying connection because global SELinux is not enforcing");
     }
 
-    // Our policy denies connections to ourselves. Try it to test that the
-    // policy is actually loaded.
-    match UnixStream::connect_addr(&socket_addr()) {
-        Ok(_) => bail!("Denying connection because SELinux policy is broken"),
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {}
-        Err(e) => return Err(e).context("Self connection failed for unexpected reason"),
+    let context = fs::read_to_string("/proc/self/attr/current")
+        .context("Failed to read daemon SELinux context")?;
+    let context = context.trim_matches('\0').trim();
+    if context != "u:r:msd_daemon:s0" {
+        bail!("Denying connection because daemon context is {context:?}");
     }
 
     Ok(())

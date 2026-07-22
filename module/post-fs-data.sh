@@ -16,11 +16,8 @@ echo "${TAG}: post-fs-data started" > /dev/kmsg
 
 . "$MODDIR/common.sh"
 
-# Apply runtime SELinux rules early (before any configfs or data access)
-if [ -f "$MODDIR/ksu_rules.txt" ]; then
-    ksud sepolicy apply "$MODDIR/ksu_rules.txt" 2>/dev/null
-    echo "${TAG}: sepolicy rules applied" > /dev/kmsg
-fi
+# Droid-style branch: policy is loaded only through Magisk sepolicy.rule.
+# No duplicate ksud live-policy injection.
 
 # Create storage directories
 mkdir -p "$DATA_DIR/gadget_backup"
@@ -55,7 +52,6 @@ fi
 
 if [ "$COUNT" -ge 3 ]; then
     echo "${TAG}: boot count >= 3, disabling module" > /dev/kmsg
-    restore_gadget_state
     touch "$MODDIR/disable"
     exit 1
 fi
@@ -64,6 +60,5 @@ COUNT=$((COUNT + 1))
 echo "COUNT=$COUNT" > "$COUNT_FILE"
 echo "${TAG}: boot count incremented to $COUNT" > /dev/kmsg
 
-restore_gadget_state
-
+# Gadget restoration is deferred until the daemon starts after boot completion.
 echo "${TAG}: post-fs-data complete" > /dev/kmsg
