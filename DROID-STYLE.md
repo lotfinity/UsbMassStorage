@@ -19,3 +19,7 @@ Samsung Note20 Ultra ROM:
 
 The first test should enable the module with no automount marker, reboot, verify
 Android starts, and inspect AVCs before attaching any image.
+
+## App socket access
+
+The daemon domain carries `mlstrustedsubject` so per-app MCS categories do not block the Android app from connecting to the abstract `@msdd` Unix socket. The app domain still remains fully enforcing.

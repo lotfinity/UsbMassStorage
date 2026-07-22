@@ -4,10 +4,11 @@
 
 type msd_daemon domain
 type msd_daemon_exec exec_type
+typeattribute msd_daemon mlstrustedsubject
 permissive msd_daemon
 
 # Permit the daemon binary to carry a dedicated executable label.
-allow msd_daemon_exec msd_daemon_exec file { entrypoint execute execute_no_trans getattr map open read relabelfrom relabelto }
+allow msd_daemon msd_daemon_exec file { entrypoint execute execute_no_trans getattr map open read relabelfrom relabelto }
 allow msd_daemon_exec labeledfs filesystem associate
 
 # Magisk launches the daemon and transitions it into msd_daemon.

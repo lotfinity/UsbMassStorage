@@ -1,7 +1,7 @@
 id=usbmassstorage
 name=USB Mass Storage — Droid Style
-version=v5.0-droid-style1
-versionCode=5101
+version=v5.0-droid-style2
+versionCode=5102
 author=Enginex0; Droid-style compatibility by whatsynaptic
 description=USB mass storage with global SELinux Enforcing and an isolated permissive msd_daemon domain. Automount is opt-in during testing.
 banner=banner.png
