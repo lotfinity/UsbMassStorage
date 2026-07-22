@@ -96,17 +96,31 @@ if [[ "$BUILD" == true ]]; then
     bold "==> Building daemon (Rust, 3 ABIs)"
     cd "$PROJECT_ROOT"
 
-    NDK_TOOLCHAIN="/home/president/Android/Sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64"
+    ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+    ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$ANDROID_SDK_ROOT/ndk/29.0.14206865}"
+    NDK_TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
     if [[ ! -d "$NDK_TOOLCHAIN" ]]; then
         red "NDK toolchain not found: $NDK_TOOLCHAIN"
+        red "Set ANDROID_NDK_HOME or install ndk;29.0.14206865."
         exit 1
     fi
     NDK_SYSROOT="$NDK_TOOLCHAIN/sysroot"
+    export PATH="$NDK_TOOLCHAIN/bin:$PATH"
 
     export CC_aarch64_linux_android="$NDK_TOOLCHAIN/bin/aarch64-linux-android30-clang"
     export CC_armv7_linux_androideabi="$NDK_TOOLCHAIN/bin/armv7a-linux-androideabi30-clang"
     export CC_x86_64_linux_android="$NDK_TOOLCHAIN/bin/x86_64-linux-android30-clang"
+    export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+    export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$CC_armv7_linux_androideabi"
+    export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$CC_x86_64_linux_android"
     export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$NDK_SYSROOT"
+
+    CLANG_RESOURCE_VERSION="$(basename "$(find "$NDK_TOOLCHAIN/lib/clang" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)")"
+    X86_64_BUILTINS="$NDK_TOOLCHAIN/lib/clang/$CLANG_RESOURCE_VERSION/lib/linux/libclang_rt.builtins-x86_64-android.a"
+    if [[ ! -f "$X86_64_BUILTINS" ]]; then
+        red "Android x86_64 compiler runtime not found: $X86_64_BUILTINS"
+        exit 1
+    fi
 
     declare -A ABI_MAP=(
         [aarch64-linux-android]=arm64-v8a
@@ -116,7 +130,13 @@ if [[ "$BUILD" == true ]]; then
     for target in "${!ABI_MAP[@]}"; do
         abi="${ABI_MAP[$target]}"
         printf '    %-30s' "$target"
-        cargo build --release --target "$target" -q
+        if [[ "$target" == "x86_64-linux-android" ]]; then
+            RUSTFLAGS="-C target-feature=+crt-static -C link-arg=$X86_64_BUILTINS" \
+                cargo build --release --target "$target" -q
+        else
+            RUSTFLAGS="-C target-feature=+crt-static" \
+                cargo build --release --target "$target" -q
+        fi
         cp "target/$target/release/daemon" "$MODULE_DIR/bin/$abi/daemon"
         green "ok"
     done
